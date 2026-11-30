@@ -4,13 +4,13 @@
   import { page } from '$app/state';
   import { ArrowRightLeft, ChevronDown, Map as MapIcon } from '@lucide/svelte';
   import {
-    BackButton, Card, CardContent, Chip, IconButton, RouteBadge, SelectFeedCard, Spinner,
-    Stack, ToggleGroup, TripStopList, Typography, tagIcon, hasTagIcon,
+    BackButton, Card, CardContent, Chip, IconButton, RouteBadge, SelectFeedCard, ServiceDayNotice,
+    Spinner, Stack, ToggleGroup, TripStopList, Typography, tagIcon, hasTagIcon,
   } from '#lib/ui/index.ts';
   import { getGtfsRepo } from '#lib/data/gtfs/repo.ts';
   import { useOtherDirectionExists } from '#lib/data/gtfs/otherDirectionExists.svelte.ts';
   import { parseRouteIdWithDirection } from '#lib/data/gtfs/parseRouteIdWithDirection.ts';
-  import type { Network, Route, RouteTag } from '#lib/domain/types.ts';
+  import type { Network, Route, RouteTag, ServicePattern } from '#lib/domain/types.ts';
   import {
     formatHHMM, formatRelativeMin, isNightRoute, pickContrastingText, vehicleTypeLabel,
   } from '#lib/domain/types.ts';
@@ -19,10 +19,11 @@
   import type {
     RouteDirectionEndpoints, ScheduleTrip, ScheduleTripStop, WeeklySchedule,
   } from '#lib/data/gtfs/types.ts';
+  import { minSinceMidnightInTz, scheduleWindowFor } from '#lib/domain/pipeline/timeUtils.ts';
   import {
-    dayOfWeekInTz, minSinceMidnightInTz, scheduleWindowFor,
-  } from '#lib/domain/pipeline/timeUtils.ts';
-  import { SERVICE_DAY_OFFSET_MIN, serviceContextFor } from '#lib/domain/pipeline/serviceDay.ts';
+    SERVICE_DAY_OFFSET_MIN, serviceContextFor, weekdayPattern,
+  } from '#lib/domain/pipeline/serviceDay.ts';
+  import { useServiceDay } from '#lib/composables/useServiceDay.svelte.ts';
 import { feedsStore } from '#lib/stores/feedsStore.svelte.ts';
 import { nowTicker } from '#lib/stores/nowTicker.svelte.ts';
 import { refreshBus } from '#lib/stores/refreshBus.svelte.ts';
@@ -115,6 +116,11 @@ import { favoritesStore } from '#lib/stores/favoritesStore.svelte.ts';
       timeZone: tz,
     }),
   );
+
+  // What the feed publishes for the date this view shows. On the Week tab
+  // `queryParams.localDate` is today, so both the notice and the highlighted
+  // column describe today; on the Tomorrow tab it is tomorrow.
+  const serviceDay = useServiceDay(() => queryParams.localDate);
 
   // A GTFS service day is not a calendar day. Between local midnight
   // and the rollover hour the PREVIOUS service day is still running
@@ -258,11 +264,14 @@ import { favoritesStore } from '#lib/stores/favoritesStore.svelte.ts';
   // Which day-of-week column (Mon–Fri / Saturday / Sunday) corresponds
   // to 'today' in the feed's timezone. Used by the Week table to keep
   // today's column full-color and grey the other two.
-  const todayCol = $derived.by<'weekday' | 'saturday' | 'sunday'>(() => {
-    const dow = dayOfWeekInTz(nowTicker.ms, tz);
-    if (dow === 0) return 'sunday';
-    if (dow === 6) return 'saturday';
-    return 'weekday';
+  //
+  // The column follows the timetable that actually runs, not the calendar
+  // weekday: on a public holiday the operator swaps in the weekend
+  // timetable and publishes that as a `calendar_dates` exception, so the
+  // Sunday column is the one to highlight. Falls back to the calendar
+  // weekday until the feed answers.
+  const todayCol = $derived.by<ServicePattern>(() => {
+    return serviceDay.day?.pattern ?? weekdayPattern(queryParams.localDate);
   });
 
   const tabItems = [
@@ -584,6 +593,11 @@ import { favoritesStore } from '#lib/stores/favoritesStore.svelte.ts';
           onchange={(v) => pickView(v as View)}
           items={tabItems}
         />
+
+        <!-- Special-day warning: driven by the feed's own calendar_dates
+             exceptions, so it appears exactly on the dates the operator
+             published as running a different timetable. -->
+        <ServiceDayNotice day={serviceDay.day} when={view === 'tomorrow' ? 'tomorrow' : 'today'} />
 
         <Card>
           <CardContent>
