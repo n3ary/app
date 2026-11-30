@@ -2,6 +2,15 @@
 
 import type { LatLon } from '@n3ary/gtfs-spec/shape';
 
+/**
+ * Which recurring timetable a date runs.
+ *
+ * A feed publishes a weekly pattern per service (`calendar.txt` day bits).
+ * Most feeds use three: Mon–Fri, Saturday, Sunday. The app renders them as
+ * the three columns of the schedule view's "Week" tab.
+ */
+export type ServicePattern = 'weekday' | 'saturday' | 'sunday';
+
 /** A route as the UI sees it. */
 export interface Route {
   /** GTFS route_id, free-form text per spec. Kept as string so non-numeric ids ('102L') round-trip through URLs, localStorage, set membership. */

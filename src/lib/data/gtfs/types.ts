@@ -7,7 +7,14 @@
  */
 
 import type { Feed } from '#lib/data/feeds.ts';
-import type { Network, Route, RouteTag, Station, Vehicle } from '#lib/domain/types.ts';
+import type {
+  Network,
+  Route,
+  RouteTag,
+  ServicePattern,
+  Station,
+  Vehicle,
+} from '#lib/domain/types.ts';
 import type { NearyFeedConfig } from '#lib/workers/gtfs/queries/feedConfig.ts';
 import type { ReconcileStats } from '#lib/domain/reconcile.ts';
 
@@ -320,6 +327,17 @@ export interface GtfsRepo {
   ): Promise<string[]>;
 
   /**
+   * What the feed says about a given date: which recurring timetable runs
+   * (Mon–Fri, Saturday, Sunday) and whether the date is an exception to the
+   * feed's weekly pattern.
+   *
+   * Honours `calendar_dates.txt`, so a public holiday (where the operator
+   * swaps in the weekend timetable) resolves to the pattern that actually
+   * runs rather than to the calendar weekday.
+   */
+  getServiceDay(localDate: string): Promise<ServiceDay>;
+
+  /**
    * Departure times at the trip origin grouped by day-of-week
    * pattern: weekday (any Mon–Fri), saturday, sunday. Each list is
    * minutes-since-midnight, sorted ascending, deduped. Drives the
@@ -502,6 +520,16 @@ export interface WeeklySchedule {
   weekday: number[];
   saturday: number[];
   sunday: number[];
+}
+
+/** What a feed publishes about one calendar date. */
+export interface ServiceDay {
+  /** The recurring timetable that runs on the date. Null when no service runs. */
+  pattern: ServicePattern | null;
+  /** The timetable the calendar weekday alone would give. */
+  calendarPattern: ServicePattern;
+  /** True when the date is an exception to the feed's weekly pattern. */
+  exceptional: boolean;
 }
 
 /** Origin + terminus stop names for a route+direction. Stable per
