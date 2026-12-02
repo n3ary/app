@@ -1,11 +1,13 @@
-<!-- Warning that the date runs a different timetable than the feed's ordinary week.
-     Driven by `calendar_dates` exceptions — the standard GTFS signal — so it shows up
-     exactly on the dates the operator published as special, and nowhere else.
+<!-- What the feed says about the date the page shows.
+     Driven by the feed's own calendar — `calendar_dates` exceptions say the
+     date runs a different timetable, and the optional holiday marker says
+     WHICH holiday it is. A public holiday gets its own red calendar icon;
+     a day that is only a timetable change keeps the amber one.
      Renders nothing on an ordinary day. -->
 <script lang="ts">
-  import { CalendarClock } from '@lucide/svelte';
+  import { CalendarClock, CalendarX2 } from '@lucide/svelte';
   import type { ServiceDay } from '#lib/data/gtfs/types.ts';
-  import type { ServicePattern } from '#lib/domain/types.ts';
+  import { serviceDayNotice } from '#lib/domain/pipeline/serviceDayNotice.ts';
   import InfoCard from './InfoCard.svelte';
 
   type Props = {
@@ -17,29 +19,22 @@
 
   let { day, when = 'today' }: Props = $props();
 
-  const PATTERN_LABEL: Record<ServicePattern, string> = {
-    weekday: 'the weekday (Mon–Fri) timetable',
-    saturday: 'the Saturday timetable',
-    sunday: 'the Sunday timetable',
-  };
-
-  // Only an exceptional date is worth a banner; an ordinary day renders nothing.
-  const special = $derived(day != null && day.exceptional ? day : null);
-  const title = $derived(`Special timetable ${when}`);
+  // Only an exceptional day or a marked holiday is worth a banner; an
+  // ordinary day renders nothing.
+  const notice = $derived(serviceDayNotice(day, when));
 </script>
 
-{#if special}
-  <InfoCard variant="warning" {title}>
-    {#snippet icon()}<CalendarClock size={16} />{/snippet}
-    {#snippet body()}
-      {#if special.pattern == null}
-        No service runs on this date.
-      {:else if special.pattern !== special.calendarPattern}
-        {when === 'today' ? 'Today' : 'Tomorrow'} runs {PATTERN_LABEL[special.pattern]} instead of
-        {PATTERN_LABEL[special.calendarPattern]}.
+{#if notice}
+  <InfoCard variant={notice.tone === 'holiday' ? 'danger' : 'warning'} title={notice.title}>
+    {#snippet icon()}
+      {#if notice.tone === 'holiday'}
+        <CalendarX2 size={16} />
       {:else}
-        The service on this date differs from the usual timetable.
+        <CalendarClock size={16} />
       {/if}
+    {/snippet}
+    {#snippet body()}
+      {notice.body}
     {/snippet}
   </InfoCard>
 {/if}
