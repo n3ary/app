@@ -5,8 +5,8 @@
     Avatar, BackButton, Box, Button, Card, CardContent, Chip,
     Collapsible, Dialog, DialogContent, DialogTitle, FavoriteRouteRow,
     FavoriteStationRow, FavoritesCard, HeaderSearchOverlay,
-    IconButton, InfoCard, List, ListItem, ListItemText, NoLocationCard,
-    ProgressBar, RouteBadge, RouteChipsRow, SelectFeedCard, Spinner, Stack,
+    IconButton, InfoCard, HolidayBadge, List, ListItem, ListItemText, NoLocationCard,
+    ProgressBar, RouteBadge, RouteChipsRow, SelectFeedCard, ServiceDayNotice, Spinner, Stack,
     StationCard, StationMarkerBadge, StationMarkerBadges, StationMarkerDropdown,
     StatusBar, StatusDot, Switch, Tabs, TextField, ToggleGroup,
     Tooltip, TripStopList, Typography, TypeBadge, VehicleCard,
@@ -765,6 +765,36 @@
         <InfoCard variant="danger" title="Failed to load nearby stations">
           {#snippet body()}Worker connection lost.{/snippet}
         </InfoCard>
+      </Stack>
+    </Stack>
+
+    <Stack spacing={1}>
+      <Typography variant="body2">ServiceDayNotice — the "this date runs a different timetable" banner</Typography>
+      <Typography variant="caption" class="text-[color:var(--color-fg-muted)]">
+        Driven by the feed's own calendar. A public holiday gets the red calendar and names
+        the holiday; a day that only runs a different timetable keeps the amber one.
+      </Typography>
+      <Stack spacing={1}>
+        <ServiceDayNotice
+          day={{
+            pattern: 'sunday',
+            calendarPattern: 'weekday',
+            exceptional: true,
+            holiday: { date: '20261130', kind: 'holiday', name: 'Sfântul Apostol Andrei' },
+          }}
+        />
+        <ServiceDayNotice
+          day={{
+            pattern: 'sunday',
+            calendarPattern: 'weekday',
+            exceptional: true,
+            holiday: null,
+          }}
+        />
+        <Stack direction="row" spacing={1} align="center" class="pt-1">
+          <Typography variant="caption">HolidayBadge — the Week tab column marker</Typography>
+          <HolidayBadge holiday={{ date: '20261130', kind: 'holiday', name: 'Sfântul Apostol Andrei' }} />
+        </Stack>
       </Stack>
     </Stack>
 

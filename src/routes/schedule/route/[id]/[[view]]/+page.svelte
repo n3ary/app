@@ -4,8 +4,8 @@
   import { page } from '$app/state';
   import { ArrowRightLeft, ChevronDown, Map as MapIcon } from '@lucide/svelte';
   import {
-    BackButton, Card, CardContent, Chip, IconButton, RouteBadge, SelectFeedCard, ServiceDayNotice,
-    Spinner, Stack, ToggleGroup, TripStopList, Typography, tagIcon, hasTagIcon,
+    BackButton, Card, CardContent, Chip, HolidayBadge, IconButton, RouteBadge, SelectFeedCard,
+    ServiceDayNotice, Spinner, Stack, ToggleGroup, TripStopList, Typography, tagIcon, hasTagIcon,
   } from '#lib/ui/index.ts';
   import { getGtfsRepo } from '#lib/data/gtfs/repo.ts';
   import { useOtherDirectionExists } from '#lib/data/gtfs/otherDirectionExists.svelte.ts';
@@ -274,6 +274,18 @@ import { favoritesStore } from '#lib/stores/favoritesStore.svelte.ts';
     return serviceDay.day?.pattern ?? weekdayPattern(queryParams.localDate);
   });
 
+  // The holiday the feed marks for the date this view shows, when it
+  // publishes one. It marks the column that runs today — on a holiday the
+  // operator swaps the timetable, so the running column is not the one the
+  // calendar weekday would pick.
+  const holiday = $derived(serviceDay.day?.holiday ?? null);
+  // The badge sits on a recurring-pattern column, so the tooltip has to say
+  // WHICH date is the holiday: the columns are Mon-Fri / Sat / Sun, and the
+  // holiday is the day the user is looking at.
+  const holidayBadgeLabel = $derived(
+    holiday ? `Today is a public holiday${holiday.name ? ` — ${holiday.name}` : ''}` : '',
+  );
+
   const tabItems = [
     { value: 'today', label: 'Today' },
     { value: 'tomorrow', label: 'Tomorrow' },
@@ -471,14 +483,23 @@ import { favoritesStore } from '#lib/stores/favoritesStore.svelte.ts';
           <th class={todayCol === 'weekday' ? 'today' : 'other'}>
             Mon–Fri
             <span class="count">({weekly.weekday.length})</span>
+            {#if todayCol === 'weekday' && holiday}
+              <HolidayBadge {holiday} label={holidayBadgeLabel} />
+            {/if}
           </th>
           <th class={todayCol === 'saturday' ? 'today' : 'other'}>
             Saturday
             <span class="count">({weekly.saturday.length})</span>
+            {#if todayCol === 'saturday' && holiday}
+              <HolidayBadge {holiday} label={holidayBadgeLabel} />
+            {/if}
           </th>
           <th class={todayCol === 'sunday' ? 'today' : 'other'}>
             Sunday
             <span class="count">({weekly.sunday.length})</span>
+            {#if todayCol === 'sunday' && holiday}
+              <HolidayBadge {holiday} label={holidayBadgeLabel} />
+            {/if}
           </th>
         </tr>
       </thead>
