@@ -46,6 +46,7 @@ import { getFeedConfig } from './gtfs/queries/feedConfig';
 import { getStationBoard, getStationBoardsNear } from './gtfs/queries/stationBoards';
 import { getDeparturesFromStop, getOriginRoutesAtStop, getStopsByIds, getStopsNear, searchStops } from './gtfs/queries/stops';
 import { getWeeklySchedule } from './gtfs/queries/weeklySchedule';
+import { getServiceDay } from './gtfs/queries/serviceDay';
 import { getRoutesThroughStations as getRoutesThroughStationsImpl, getStationsPage as getStationsPageImpl } from './gtfs/queries/favoritesQueries';
 
 const api: GtfsRepo = {
@@ -259,6 +260,9 @@ const api: GtfsRepo = {
   },
   async getWeeklySchedule(routeId, directionId) {
     return getWeeklySchedule(await ensureDb(), routeId, directionId);
+  },
+  async getServiceDay(localDate) {
+    return getServiceDay(await ensureDb(), localDate);
   },
   async getRouteDirectionEndpoints(routeId, directionId) {
     return getRouteDirectionEndpoints(await ensureDb(), routeId, directionId);

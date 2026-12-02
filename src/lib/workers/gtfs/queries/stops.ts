@@ -2,10 +2,10 @@
 
 import type { Database } from '@sqlite.org/sqlite-wasm';
 import { haversineMeters } from '@n3ary/gtfs-spec/shape';
-import { DAY_KEY_COLS } from '@n3ary/gtfs-spec/spec';
 import { timeToMinutes } from '#lib/domain/pipeline/timeUtils.ts';
 import { MISSING_ROUTE_COLOR } from '#lib/domain/types.ts';
 import type { StopWithDistance, UpcomingDeparture } from '#lib/data/gtfs/types.ts';
+import { activeServicesOn } from '../activeServices';
 import { selectAll } from '../sqlHelpers';
 
 /** Stops within `radiusMeters` of (lat, lon). Bounding-box prefilter
@@ -217,25 +217,10 @@ export function getDeparturesFromStop(
   localMinutesSinceMidnight: number,
   windowMinutes: number,
 ): UpcomingDeparture[] {
-  // Day-of-week → calendar column. Inline (not via activeServicesOn)
-  // because this query intentionally ignores calendar_dates — it's a
-  // "what's the recurring pattern from this stop" view.
-  const dow = new Date(
-    Number(localDate.slice(0, 4)),
-    Number(localDate.slice(4, 6)) - 1,
-    Number(localDate.slice(6, 8)),
-  ).getDay();
-  const dayCol = DAY_KEY_COLS[(dow + 6) % 7];
-
-  type ServiceRow = { service_id: string };
-  const services = selectAll<ServiceRow>(
-    db,
-    `SELECT service_id FROM calendar
-     WHERE ${dayCol} = 1
-       AND start_date <= ?
-       AND end_date >= ?;`,
-    [localDate, localDate],
-  ).map((r) => r.service_id);
+  // The active services for the date, including `calendar_dates` exceptions
+  // — a public holiday runs a different timetable than the plain weekday
+  // pattern, and the departures shown have to match what is actually running.
+  const services = activeServicesOn(db, localDate);
 
   if (services.length === 0) return [];
 

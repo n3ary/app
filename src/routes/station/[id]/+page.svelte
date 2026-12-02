@@ -2,9 +2,10 @@
 <script lang="ts">
   import { page } from '$app/state';
   import {
-    Card, CardContent, SelectFeedCard, Spinner, Stack, StationCard, Typography,
+    Card, CardContent, SelectFeedCard, ServiceDayNotice, Spinner, Stack, StationCard, Typography,
   } from '#lib/ui/index.ts';
   import { getGtfsRepo } from '#lib/data/gtfs/repo.ts';
+  import { useServiceDay } from '#lib/composables/useServiceDay.svelte.ts';
   import { getUpcomingStops, getUpcomingStopsForRouteDir } from '#lib/data/gtfs/upcomingStops.ts';
   import { createStationBoardsController } from '#lib/data/stationBoardsController.svelte.ts';
   import type { StationBoardInput } from '#lib/data/stationBoardsController.svelte.ts';
@@ -26,6 +27,9 @@
   const stopIdValid = $derived(stopId.length > 0);
 
   let board = $state<StationBoardInput | null>(null);
+  // Special-day warning for the station board: driven by the feed's
+  // calendar_dates exceptions.
+  const serviceDay = useServiceDay();
   let originRouteIds = $state<Set<string>>(new Set());
   let error = $state<string | null>(null);
   let notFound = $state(false);
@@ -106,6 +110,7 @@
     </Card>
   {:else}
   {@const stopKey = board.stop.id}
+  <ServiceDayNotice day={serviceDay.day} />
   <StationCard
     station={{ id: stopKey, name: board.stop.name, lat: board.stop.lat, lon: board.stop.lon }}
     rows={assembled?.rows ?? []}
