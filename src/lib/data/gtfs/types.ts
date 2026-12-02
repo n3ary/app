@@ -8,6 +8,7 @@
 
 import type { Feed } from '#lib/data/feeds.ts';
 import type {
+  Holiday,
   Network,
   Route,
   RouteTag,
@@ -530,6 +531,8 @@ export interface ServiceDay {
   calendarPattern: ServicePattern;
   /** True when the date is an exception to the feed's weekly pattern. */
   exceptional: boolean;
+  /** The holiday the feed marks for this date, when it publishes one. */
+  holiday: Holiday | null;
 }
 
 /** Origin + terminus stop names for a route+direction. Stable per
