@@ -78,9 +78,29 @@ overrides:
   # and is left alone by the >=10 selector.
   minimatch@>=10: ^11.0.1
   # GHSA-3g3m-2fjr-6pw4 (glob AbortSignal cancellation bypass allows
-  # post-timeout filesystem traversal). 11.1.0 -> 14.0.2. glob@8.1.0
-  # stays on 8.x - different major, outside the advisory range.
-  glob@>=9: ^14.0.2
+  # post-timeout filesystem traversal). 11.1.0 -> 14.0.2.
+  # GHSA-c6wh-w8c3-cv3g / CVE-2026-144291 (absolute `ignore` pattern
+  # silently bypassed when root/cwd contains braces) flags every glob
+  # <= 14.0.5, 8.x included, so the selector is now flat: glob@8.1.0
+  # (pulled in by protobufjs-cli via gtfs-realtime-bindings) has to move
+  # off the 8.x line as well. protobufjs-cli is never called at runtime
+  # here - only the generated bindings are used - so the major bump
+  # cannot reach our code paths; a break would surface at
+  # `pnpm install`, `pnpm check` or `pnpm test`.
+  glob: ^14.0.9
+  # GHSA-vr58-973w-rrxh / CVE-2026-137194 (unbounded recursion in
+  # Any.fromObject), GHSA-v773-3wx6-qc35 / CVE-2026-137192 (DoS from
+  # oversized integer literals) and GHSA-85hq-9rm8-3w8q / CVE-2026-137193
+  # (malformed input decoded across field boundaries) all flag protobufjs
+  # 8.0.0 - 8.7.2. Pulled in transitively via gtfs-realtime-bindings
+  # 3.0.0, which is generated for the protobufjs 8 line.
+  protobufjs: ^8.8.1
+  # GHSA-6jpm-p5cq-9q44 / CVE-2026-140012 (input sourcemap sourcesContent
+  # leaks input source code) - terser < 5.51.3. terser reaches the tree
+  # only as vite's auto-installed optional peer, and an override here
+  # makes pnpm drop that peer instead of bumping it, so terser is
+  # declared as a devDependency in package.json and the peer resolves
+  # against it.
   brace-expansion@<3: 2.1.7
   brace-expansion@>=3: 5.0.12
   postcss: ^8.5.23
