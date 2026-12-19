@@ -40,7 +40,7 @@
     "@n3ary/gtfs-spec": "^0.7.5",
     "@sqlite.org/sqlite-wasm": "^3.53.0-build1",
     "@types/leaflet": "^1.9.21",
-    "bits-ui": "^2.24.0",
+    "bits-ui": "^2.24.1",
     "clsx": "^2.1.1",
     "comlink": "^4.4.2",
     "gtfs-realtime-bindings": "3.0.0",
