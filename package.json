@@ -37,7 +37,7 @@
   },
   "dependencies": {
     "@lucide/svelte": "^1.89.0",
-    "@n3ary/gtfs-spec": "^0.7.5",
+    "@n3ary/gtfs-spec": "^0.7.6",
     "@sqlite.org/sqlite-wasm": "^3.53.0-build1",
     "@types/leaflet": "^1.9.21",
     "bits-ui": "^2.24.0",
