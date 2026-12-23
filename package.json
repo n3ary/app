@@ -19,7 +19,7 @@
   "devDependencies": {
     "@playwright/test": "^1.66.0",
     "@sveltejs/adapter-static": "^4.0.1",
-    "@sveltejs/kit": "3.5.2",
+    "@sveltejs/kit": "3.5.3",
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/svelte": "^5.2.10",
