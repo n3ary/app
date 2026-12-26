@@ -38,6 +38,7 @@
   import { page } from '$app/state';
   import { untrack } from 'svelte';
   import { Heart } from '@lucide/svelte';
+  import type { LatLon } from '@n3ary/gtfs-spec/shape';
   import {
     Card, CardContent, Chip, Collapsible, FavoriteRouteRow, FavoriteStationRow,
     FavoritesCard, SelectFeedCard, Spinner, Stack, Tabs, TripStopList, Typography,
@@ -48,6 +49,8 @@
   import type { Network, Route, RouteTag, VehicleType } from '#lib/domain/types.ts';
   import { stationUrl } from '#lib/domain/stationUrl.ts';
   import { vehicleTypeLabel } from '#lib/domain/types.ts';
+  import { DEFAULT_CONFIG } from '#lib/domain/config.ts';
+  import { hasMovedSignificantly } from '#lib/domain/moveDistance.ts';
   import type { StationMarker } from '#lib/stores/favoritesStore.svelte.ts';
   import { STATIONS_PAGE_SIZE } from '#lib/ui/favoritesListConstants.ts';
   import {
@@ -84,17 +87,13 @@
   // tab was silently ignored.
 
   function setTab(next: FavoritesTab) {
-    if (next === activeTab) return;
-    // Offset the rider is leaving from. The browser scrolls the focused
-    // trigger into view when the tab is activated, and the trigger
-    // strip sits at the TOP of the page - so by the time this handler
-    // runs, scrollY may already be 0. `pendingScrollY` holds the offset
-    // captured on pointerdown (before focus, before the browser's
-    // scroll), so a rider deep in a list keeps their place. Keyboard
-    // activation has no pointerdown, so fall back to the live offset.
-    const from = pendingScrollY ?? window.scrollY;
-    pendingScrollY = null;
-    stashScroll(activeTab, from);
+    if (next === activeTab) {
+      pendingTabAnchorTop = null;
+      return;
+    }
+    const anchorTop = pendingTabAnchorTop ?? tabAnchorElement?.getBoundingClientRect().top ?? 0;
+    pendingTabAnchorTop = null;
+    stashTabAnchorTop(activeTab, anchorTop);
     activeTab = next;
     // `page.url` is a ReadonlyURL in SvelteKit 3, so copy it before
     // mutating the query string.
@@ -115,34 +114,22 @@
     // triggers a SvelteKit dev-mode warning that it conflicts with
     // the router.
     void goto(url, { shallow: true, replace: true, state: {}, reset: false });
-    // Where to land in the incoming tab: its own remembered offset if
-    // the rider has been there before, otherwise the offset they are
-    // leaving from - swapping tabs must never throw them back to the
-    // top of a long list (issue #344).
-    restoreScrollWhenStable(scrollByTab.get(next) ?? from);
+    restoreTabAnchorWhenStable(tabAnchorTopByTab.get(next) ?? anchorTop);
   }
 
-  // ------ Scroll preservation per tab ---------------------------------------------------------------------------------------------------
+  // ------ Tab-anchor preservation ---------------------------------------------------------------------------------------------------------
 
-  // Scroll preservation across tab swaps. Only the active panel is in
-  // the layout (the inactive one is `display: none`) so the shorter tab
-  // leaves no blank gap under it. That also means the incoming tab's
-  // content is already mounted and rendered - only hidden - so a swap
-  // has no lazy-load paint cycle to race. It does mean the document
-  // height changes, so the scroll position cannot be preserved by the
-  // browser on its own and is restored explicitly here.
-  const scrollByTab = new Map<FavoritesTab, number>();
-  function stashScroll(tab: FavoritesTab, y: number) {
-    scrollByTab.set(tab, y);
+  const tabAnchorTopByTab = new Map<FavoritesTab, number>();
+  let tabAnchorElement = $state<HTMLDivElement | null>(null);
+  let tabSwapSpacerElement = $state<HTMLDivElement | null>(null);
+  let tabSwapSpacerHeight = $state(0);
+  let pendingTabAnchorTop: number | null = null;
+
+  function stashTabAnchorTop(tab: FavoritesTab, top: number) {
+    tabAnchorTopByTab.set(tab, top);
   }
 
-  // rAF loop: scroll to `target` once the document has stopped growing
-  // for two consecutive frames. A single rAF can fire before the
-  // height settles - the incoming panel is re-laid-out when it becomes
-  // `display: block`, and the browser re-anchors the scroll against
-  // the new height - so the restore has to wait for the layout to
-  // stabilise. Bounded so a runaway resize can't trap the loop.
-  function restoreScrollWhenStable(target: number) {
+  function restoreTabAnchorWhenStable(targetTop: number) {
     if (typeof window === 'undefined') return;
     let lastHeight = document.documentElement.scrollHeight;
     let stableFrames = 0;
@@ -154,7 +141,18 @@
       stableFrames = h === lastHeight ? stableFrames + 1 : 0;
       lastHeight = h;
       if (stableFrames >= 2 || frame >= maxFrames) {
-        window.scrollTo({ top: target, behavior: 'auto' });
+        const anchor = tabAnchorElement;
+        if (!anchor) return;
+        const anchorDocumentTop = anchor.getBoundingClientRect().top + window.scrollY;
+        const targetY = Math.max(0, anchorDocumentTop - targetTop);
+        const contentBottom = tabSwapSpacerElement
+          ? tabSwapSpacerElement.getBoundingClientRect().top + window.scrollY
+          : document.documentElement.scrollHeight;
+        tabSwapSpacerHeight = Math.max(
+          0,
+          targetY + window.innerHeight - contentBottom,
+        );
+        requestAnimationFrame(() => window.scrollTo({ top: targetY, behavior: 'auto' }));
         return;
       }
       requestAnimationFrame(tick);
@@ -162,13 +160,10 @@
     requestAnimationFrame(tick);
   }
 
-  // Offset captured on pointerdown, before the browser moves the
-  // scroll to reveal the focused tab trigger.
-  let pendingScrollY: number | null = null;
-
   $effect(() => {
-    const onPointerDown = () => {
-      pendingScrollY = window.scrollY;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest('[role="tab"]')) return;
+      pendingTabAnchorTop = tabAnchorElement?.getBoundingClientRect().top ?? null;
     };
     document.addEventListener('pointerdown', onPointerDown, { capture: true });
     return () =>
@@ -280,10 +275,113 @@
   let stationsScope = $state<Record<string, Route[]>>({});
   let stationsScopeError = $state<string | null>(null);
 
+  type StationsCatalogQuery = {
+    feedId: string;
+    anchor: LatLon | null;
+    scope: string[];
+  };
+
   let otherStationsPage = $state<StopWithDistance[]>([]);
-  let otherStationsTotal = $state<number>(0);
-  let otherStationsLoading = $state<boolean>(false);
+  let otherStationsTotal = $state(0);
+  let otherStationsLoading = $state(false);
   let otherStationsError = $state<string | null>(null);
+  let stationsCatalogFeedId: string | null = null;
+  let stationsCatalogGeneration = 0;
+  let committedStationsQuery: StationsCatalogQuery | null = null;
+
+  function isCurrentStationsRequest(generation: number, feedId: string): boolean {
+    return generation === stationsCatalogGeneration
+      && stationsCatalogFeedId === feedId
+      && feedsStore.boundFeedId === feedId;
+  }
+
+  function stationsPageQuery(query: StationsCatalogQuery, offset: number, limit: number) {
+    return {
+      offset,
+      limit,
+      sortBy: 'distance' as const,
+      ...(query.anchor ? { anchor: { ...query.anchor } } : {}),
+      ...(query.scope.length > 0 ? { scope: [...query.scope] } : {}),
+    };
+  }
+
+  async function refreshStationsCatalog(query: StationsCatalogQuery | null): Promise<void> {
+    const generation = ++stationsCatalogGeneration;
+    if (!query) {
+      stationsCatalogFeedId = null;
+      committedStationsQuery = null;
+      otherStationsPage = [];
+      otherStationsTotal = 0;
+      otherStationsLoading = false;
+      otherStationsError = null;
+      return;
+    }
+
+    const feedChanged = stationsCatalogFeedId !== query.feedId;
+    stationsCatalogFeedId = query.feedId;
+    if (feedChanged) {
+      committedStationsQuery = null;
+      otherStationsPage = [];
+      otherStationsTotal = 0;
+    }
+
+    const nextQuery: StationsCatalogQuery = {
+      feedId: query.feedId,
+      anchor: query.anchor ? { lat: query.anchor.lat, lon: query.anchor.lon } : null,
+      scope: [...query.scope],
+    };
+    const visibleCount = feedChanged
+      ? STATIONS_PAGE_SIZE
+      : Math.max(STATIONS_PAGE_SIZE, otherStationsPage.length);
+    otherStationsLoading = true;
+    otherStationsError = null;
+
+    try {
+      const result = await getGtfsRepo().getStationsPage(
+        stationsPageQuery(nextQuery, 0, visibleCount),
+      );
+      if (!isCurrentStationsRequest(generation, query.feedId)) return;
+      otherStationsPage = result.rows;
+      otherStationsTotal = result.total;
+      committedStationsQuery = nextQuery;
+    } catch (e) {
+      if (isCurrentStationsRequest(generation, query.feedId)) {
+        otherStationsError = e instanceof Error ? e.message : String(e);
+      }
+    } finally {
+      if (isCurrentStationsRequest(generation, query.feedId)) otherStationsLoading = false;
+    }
+  }
+
+  async function fetchNextStationsPage(): Promise<void> {
+    const query = committedStationsQuery;
+    if (!query || otherStationsLoading || otherStationsPage.length >= otherStationsTotal) return;
+
+    const generation = stationsCatalogGeneration;
+    otherStationsLoading = true;
+    otherStationsError = null;
+
+    try {
+      const result = await getGtfsRepo().getStationsPage(
+        stationsPageQuery(query, otherStationsPage.length, STATIONS_PAGE_SIZE),
+      );
+      if (!isCurrentStationsRequest(generation, query.feedId)) return;
+      const seen = new Set(otherStationsPage.map((stop) => stop.id));
+      const rows = result.rows.filter((stop) => !seen.has(stop.id));
+      if (rows.length === 0) {
+        otherStationsTotal = otherStationsPage.length;
+      } else {
+        otherStationsPage = [...otherStationsPage, ...rows];
+        otherStationsTotal = result.total;
+      }
+    } catch (e) {
+      if (isCurrentStationsRequest(generation, query.feedId)) {
+        otherStationsError = e instanceof Error ? e.message : String(e);
+      }
+    } finally {
+      if (isCurrentStationsRequest(generation, query.feedId)) otherStationsLoading = false;
+    }
+  }
 
   // Marker-type filter for the Routes and Stations tabs. All markers
   // start selected (everything visible). Deselecting a marker hides
@@ -325,7 +423,7 @@
     return () => { cancelled = true; };
   });
 
-  const stationAnchor = $derived.by(() => {
+  const currentStationAnchor = $derived.by<LatLon | null>(() => {
     if (locationStore.position) {
       // Plain object literal -- already cloneable through postMessage.
       return {
@@ -340,6 +438,24 @@
     // proxied anchor into the worker was throwing "The object can
     // not be cloned" on the stations tab pagination call.
     return { lat: feed.center.lat, lon: feed.center.lon };
+  });
+  let stationAnchor = $state.raw<LatLon | null>(null);
+  let stationAnchorFeedId: string | null = null;
+
+  $effect(() => {
+    const feedId = feedsStore.boundFeedId;
+    const current = currentStationAnchor;
+    const hasGps = !!locationStore.position;
+    untrack(() => {
+      if (feedId !== stationAnchorFeedId || !hasGps) {
+        stationAnchorFeedId = feedId;
+        stationAnchor = current ? { lat: current.lat, lon: current.lon } : null;
+      } else if (current === null) {
+        stationAnchor = null;
+      } else if (hasMovedSignificantly(stationAnchor, current, DEFAULT_CONFIG.significantMoveM)) {
+        stationAnchor = { lat: current.lat, lon: current.lon };
+      }
+    });
   });
 
   // ------ Effects: initial loads ------------------------------------------------------------------------------------------------------------------
@@ -391,32 +507,35 @@
   // Filter-cascade scope for the Stations tab. Recomputed when
   // mode, network, or tag filter changes. Each filter is single-
   // value or null; `undefined` = no filter.
+  let stationsScopeFeedId: string | null = null;
   $effect(() => {
     const fid = feedsStore.boundFeedId;
-    void fid;
+    const modes = typeFilter ?? undefined;
+    const networks = networkFilter ?? undefined;
+    const tags = tagFilter ?? undefined;
     if (!fid) return;
+    let cancelled = false;
+    if (stationsScopeFeedId !== fid) {
+      stationsScopeFeedId = fid;
+      stationsScope = {};
+    }
     (async () => {
       try {
         const repo = getGtfsRepo();
-        stationsScope = await repo.getRoutesThroughStations({
-          modes: typeFilter ?? undefined,
-          networks: networkFilter ?? undefined,
-          tags: tagFilter ?? undefined,
+        const scope = await repo.getRoutesThroughStations({
+          modes,
+          networks,
+          tags,
         });
+        if (cancelled) return;
+        stationsScope = scope;
         stationsScopeError = null;
-        // Trigger catalog fetch after stationsScope is populated.
-        // The catalog effect tracks stationsScope, but if it ran before
-        // this async resolves (boundFeedId changes first), it would read
-        // an empty stationsScope and return early. Moving the trigger
-        // here ensures the fetch fires with fresh data.
-        otherStationsPage = [];
-        otherStationsTotal = 0;
-        otherStationsError = null;
-        await fetchNextStationsPage();
       } catch (e) {
+        if (cancelled) return;
         stationsScopeError = e instanceof Error ? e.message : String(e);
       }
     })();
+    return () => { cancelled = true; };
   });
 
   // Routes "active right now" set (one worker round-trip).
@@ -473,34 +592,13 @@
   // ------ Stations tab: paginated "other stations" ------------------------------------------------------------
 
   $effect(() => {
-    // Touch the inputs so the effect re-runs on cascade or anchor change.
-    // The whole body is wrapped in untrack: the writes to
-    // otherStationsPage/Total happen here AND the call to
-    // fetchNextStationsPage -- that function synchronously reads
-    // otherStationsPage.length to decide the next offset, so leaving
-    // it inside the tracked run would add otherStationsPage as a dep.
-    // When the async work then writes to otherStationsPage the
-    // effect re-runs, the untrack resets it to [], and we loop
-    // forever fetching page 0.
-    const _scope = stationsScope;
-    const _anchor = stationAnchor;
-    const _fid = feedsStore.boundFeedId;
-    void _scope;
-    void _anchor;
-    void _fid;
-    // Skip the very first run of this effect, which fires before
-    // /+layout has set the feed. Without this guard, the worker
-    // throws "not bound to a feed yet" and the error gets stored
-    // in `otherStationsError`, which paints "GTFS worker not bound
-    // to a feed yet" inside the catalog card -- the user reads it
-    // as "data isn't loading". The next run (after boundFeedId is
-    // set) will fire and actually load the data.
-    if (!feedsStore.boundFeedId) return;
+    const scope = stationsScope;
+    const anchor = stationAnchor;
+    const feedId = feedsStore.boundFeedId;
     untrack(() => {
-      otherStationsPage = [];
-      otherStationsTotal = 0;
-      otherStationsError = null;
-      void fetchNextStationsPage();
+      void refreshStationsCatalog(
+        feedId ? { feedId, scope: Object.keys(scope), anchor } : null,
+      );
     });
   });
 
@@ -517,6 +615,7 @@
   $effect(() => {
     if (typeof window === 'undefined') return;
     const onScroll = () => {
+      if (activeTab !== 'stations') return;
       if (otherStationsLoading) return;
       if (otherStationsTotal > 0 && otherStationsPage.length >= otherStationsTotal) return;
       const distanceToBottom =
@@ -528,46 +627,6 @@
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   });
-  async function fetchNextStationsPage() {
-    if (otherStationsLoading) return;
-    if (otherStationsTotal > 0 && otherStationsPage.length >= otherStationsTotal) return;
-    otherStationsLoading = true;
-    otherStationsError = null;
-    const offset = otherStationsPage.length;
-    try {
-      const repo = getGtfsRepo();
-      const scopeArr = Object.keys(stationsScope);
-      const result = await repo.getStationsPage({
-        offset,
-        limit: STATIONS_PAGE_SIZE,
-        sortBy: 'distance',
-        anchor: stationAnchor ?? undefined,
-        scope: scopeArr.length === 0 ? undefined : scopeArr,
-      });
-      const seen = new Set(otherStationsPage.map((s) => s.id));
-      const filtered = result.rows.filter((s) => !seen.has(s.id));
-      otherStationsPage = [...otherStationsPage, ...filtered];
-      // Cap `otherStationsTotal` at the current page length when
-      // the worker returned no new rows. Otherwise the button stays
-      // visible forever (issue follow-up to #328 / #344 -- the
-      // worker can report `total > 0` even when the page slice
-      // overlaps with what's already in the page; the dedup above
-      // strips the overlap and the page never grows, but the
-      // unconditional `otherStationsTotal = result.total` keeps
-      // the button live). When that happens, treat the catalog
-      // as exhausted at the current page length.
-      if (filtered.length === 0) {
-        otherStationsTotal = otherStationsPage.length;
-      } else {
-        otherStationsTotal = result.total;
-      }
-    } catch (e) {
-      otherStationsError = e instanceof Error ? e.message : String(e);
-    } finally {
-      otherStationsLoading = false;
-    }
-  }
-
   // ------ Derived: routes + stations lists ------------------------------------------------------------------------------------
 
   const presentTypes = $derived.by<VehicleType[]>(() => {
@@ -903,7 +962,11 @@
            stations) below. Tabs + catalog card share a single border
            so the tab reads as the section header of the catalog, not
            a free-floating row. -->
-      <div class="rounded-md border border-[color:var(--color-border)] overflow-hidden">
+      <div
+        bind:this={tabAnchorElement}
+        data-testid="favorites-tabs-anchor"
+        class="rounded-md border border-[color:var(--color-border)] overflow-hidden"
+      >
         <Tabs
           value={activeTab}
           items={[
@@ -922,6 +985,7 @@
         <div class="border-t border-[color:var(--color-border)]"></div>
 
         <div
+          data-testid="favorites-routes-panel"
           style:display={activeTab === 'routes' ? 'block' : 'none'}
           aria-hidden={activeTab !== 'routes' ? 'true' : undefined}
         >
@@ -949,6 +1013,7 @@
         </div>
 
         <div
+          data-testid="favorites-stations-panel"
           style:display={activeTab === 'stations' ? 'block' : 'none'}
           aria-hidden={activeTab !== 'stations' ? 'true' : undefined}
         >
@@ -1006,7 +1071,7 @@
                       <button
                         type="button"
                         class="text-xs text-[color:var(--color-fg-muted)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-primary)] rounded"
-                        onclick={() => fetchNextStationsPage()}
+                        onclick={() => void fetchNextStationsPage()}
                       >
                         Load more
                       </button>
@@ -1026,3 +1091,10 @@
   {/if}
   <div class="flex-1" aria-hidden="true"></div>
 </div>
+<div
+  bind:this={tabSwapSpacerElement}
+  data-testid="favorites-tab-swap-spacer"
+  class="shrink-0"
+  style:height={`${tabSwapSpacerHeight}px`}
+  aria-hidden="true"
+></div>
