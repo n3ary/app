@@ -17,11 +17,10 @@ PR validation has two jobs in `pr-check.yml`:
    drift). The shared action is the source of truth for the
    ASCII-only rule and the standards-sync contract.
 2. **`validate`** — the local job. Runs the repo-specific check,
-   test, and build. Dependabot PRs skip this job: GitHub blocks the
-   `dependabot[bot]` actor from repo secrets, so the `@n3ary`
-   GH Packages auth step would fail. Dependabot only bumps version
-   refs in this repo, so the heavy validation adds no signal here.
-   The shared checks (ASCII, standards drift) still run.
+   test, and build. Dependabot and fork PRs skip this job because
+   GitHub withholds `NPM_TOKEN` from those runs, and validation needs
+   that secret to install the private `@n3ary` package. The shared
+   checks (ASCII, standards drift) still run.
 
 ```
 Open PR (target=main)
