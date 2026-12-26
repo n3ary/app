@@ -40,8 +40,8 @@ importers:
         specifier: ^1.9.21
         version: 1.9.21
       bits-ui:
-        specifier: ^2.24.0
-        version: 2.24.0(@internationalized/date@3.12.2)(@sveltejs/kit@3.5.2(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.60.2)(vite@8.4.2(@types/node@26.1.0)(jiti@2.7.0)(terser@5.51.4)))(svelte@5.60.2)(typescript@6.0.3)(vite@8.4.2(@types/node@26.1.0)(jiti@2.7.0)(terser@5.51.4)))(svelte@5.60.2)
+        specifier: ^2.24.3
+        version: 2.24.3(@internationalized/date@3.12.2)(@sveltejs/kit@3.5.2(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.60.2)(vite@8.4.2(@types/node@26.1.0)(jiti@2.7.0)(terser@5.51.4)))(svelte@5.60.2)(typescript@6.0.3)(vite@8.4.2(@types/node@26.1.0)(jiti@2.7.0)(terser@5.51.4)))(svelte@5.60.2)
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -143,14 +143,14 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@floating-ui/core@1.8.0':
-    resolution: {integrity: sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ==}
+  '@floating-ui/core@1.8.1':
+    resolution: {integrity: sha512-ICELHXRERaMRzWhB8/3NbOyS+2C/bCmb1xblaZnXoI8Uv5L1vRLtw7ZHKKWC3OXstsWfBxQQRYFWnJbE4pR1lA==}
 
-  '@floating-ui/dom@1.8.0':
-    resolution: {integrity: sha512-yXSrzeHZBTZadLOlfyhCkJHNeLJnHRnRInwdZ40L7ZiaAtrBwoYlsDrX3v5zB1Utk7CLfzcOVnVVWoXEky7Ceg==}
+  '@floating-ui/dom@1.8.1':
+    resolution: {integrity: sha512-KNnegGZCJPfvsRRI8EdkX2iV2VLeUgpRg2H7kN4a7YlYLHP1bT3KtN9PDMVdHRbKVSNiZTtyo+fLuVWFJ+RvxQ==}
 
-  '@floating-ui/utils@0.2.12':
-    resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+  '@floating-ui/utils@0.2.13':
+    resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
 
   '@internationalized/date@3.12.2':
     resolution: {integrity: sha512-FY1Y+H64NDs+HAF6omlnWxm3mEpfgaCSWtL5l551ZZfImA+kGjPFgrnJrGjH6lfmLL0g8Z/mBu1R3kufeCp6Jw==}
@@ -663,8 +663,8 @@ packages:
   bcp-47@3.0.1:
     resolution: {integrity: sha512-yQfnwU37ZGoP8z+g4rKCp9JtsrFWlWxI3xJXo/M47HX5YBibBzFjlYUUho7gtaOdZ+mtEqEpbJbw68nI6WoKqA==}
 
-  bits-ui@2.24.0:
-    resolution: {integrity: sha512-g5WmXDkmEogO1CpAsDAKroWi8hJDT6ornUTvctuAx/EYxShALY0p9LFCUe8cj1awx4k1Xe1pu9k4tmB/YeDrCA==}
+  bits-ui@2.24.3:
+    resolution: {integrity: sha512-ReLM8/TJfwDP5fRc0Jtv1BHFSHfVWfGKWeEWEDIGTehneFFN0KH9VmE0nBJic4TeYRykqulGI4Y6ZFbNjgoZRg==}
     engines: {node: '>=20'}
     peerDependencies:
       '@internationalized/date': ^3.8.1
@@ -1464,16 +1464,16 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
-  '@floating-ui/core@1.8.0':
+  '@floating-ui/core@1.8.1':
     dependencies:
-      '@floating-ui/utils': 0.2.12
+      '@floating-ui/utils': 0.2.13
 
-  '@floating-ui/dom@1.8.0':
+  '@floating-ui/dom@1.8.1':
     dependencies:
-      '@floating-ui/core': 1.8.0
-      '@floating-ui/utils': 0.2.12
+      '@floating-ui/core': 1.8.1
+      '@floating-ui/utils': 0.2.13
 
-  '@floating-ui/utils@0.2.12': {}
+  '@floating-ui/utils@0.2.13': {}
 
   '@internationalized/date@3.12.2':
     dependencies:
@@ -1873,10 +1873,10 @@ snapshots:
       is-alphanumerical: 2.0.1
       is-decimal: 2.0.1
 
-  bits-ui@2.24.0(@internationalized/date@3.12.2)(@sveltejs/kit@3.5.2(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.60.2)(vite@8.4.2(@types/node@26.1.0)(jiti@2.7.0)(terser@5.51.4)))(svelte@5.60.2)(typescript@6.0.3)(vite@8.4.2(@types/node@26.1.0)(jiti@2.7.0)(terser@5.51.4)))(svelte@5.60.2):
+  bits-ui@2.24.3(@internationalized/date@3.12.2)(@sveltejs/kit@3.5.2(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.60.2)(vite@8.4.2(@types/node@26.1.0)(jiti@2.7.0)(terser@5.51.4)))(svelte@5.60.2)(typescript@6.0.3)(vite@8.4.2(@types/node@26.1.0)(jiti@2.7.0)(terser@5.51.4)))(svelte@5.60.2):
     dependencies:
-      '@floating-ui/core': 1.8.0
-      '@floating-ui/dom': 1.8.0
+      '@floating-ui/core': 1.8.1
+      '@floating-ui/dom': 1.8.1
       '@internationalized/date': 3.12.2
       esm-env: 1.2.2
       runed: 0.35.1(@sveltejs/kit@3.5.2(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.60.2)(vite@8.4.2(@types/node@26.1.0)(jiti@2.7.0)(terser@5.51.4)))(svelte@5.60.2)(typescript@6.0.3)(vite@8.4.2(@types/node@26.1.0)(jiti@2.7.0)(terser@5.51.4)))(svelte@5.60.2)
