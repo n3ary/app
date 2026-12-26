@@ -11,10 +11,13 @@ import { describe, expect, it } from 'vitest';
 import {
   SERVICE_DAY_OFFSET_MIN,
   SERVICE_DAY_ROLLOVER_MIN,
+  hasServiceException,
   observationTimeOffsetMin,
+  patternFromCalendarRows,
   previousDateKey,
   serviceContextFor,
   serviceWindowsFor,
+  weekdayPattern,
 } from './serviceDay';
 
 const TZ = 'Europe/Bucharest';
@@ -106,5 +109,51 @@ describe('the rollover window', () => {
     // 03:59 is still overlapping, 04:00 is not.
     expect(serviceContextFor(Date.parse('2026-10-25T23:59:00Z'), TZ).overlapping).toBe(true);
     expect(serviceContextFor(Date.parse('2026-10-26T02:00:00Z'), TZ).overlapping).toBe(false);
+  });
+});
+
+describe('weekdayPattern', () => {
+  it('buckets a date into the plain weekly pattern', () => {
+    expect(weekdayPattern('20261130')).toBe('weekday'); // Monday
+    expect(weekdayPattern('20261205')).toBe('saturday');
+    expect(weekdayPattern('20261206')).toBe('sunday');
+  });
+});
+
+describe('patternFromCalendarRows', () => {
+  const weekdayService = {
+    monday: 1, tuesday: 1, wednesday: 1, thursday: 1, friday: 1, saturday: 0, sunday: 0,
+  };
+  const sundayService = {
+    monday: 0, tuesday: 0, wednesday: 0, thursday: 0, friday: 0, saturday: 0, sunday: 1,
+  };
+
+  it('reads the pattern off the active services', () => {
+    expect(patternFromCalendarRows([sundayService], '20261130')).toBe('sunday');
+    expect(patternFromCalendarRows([weekdayService], '20261130')).toBe('weekday');
+  });
+
+  it('falls back to the calendar weekday when the services cover several patterns', () => {
+    expect(patternFromCalendarRows([weekdayService, sundayService], '20261130')).toBe('weekday');
+    expect(patternFromCalendarRows([weekdayService, sundayService], '20261205')).toBe('saturday');
+  });
+});
+
+describe('hasServiceException', () => {
+  it('sees a swapped service set', () => {
+    expect(hasServiceException(['LV'], ['D'])).toBe(true);
+  });
+
+  it('sees a removed service', () => {
+    expect(hasServiceException(['LV'], [])).toBe(true);
+  });
+
+  it('sees an added service', () => {
+    expect(hasServiceException([], ['D'])).toBe(true);
+  });
+
+  it('ignores an exception that changes nothing', () => {
+    expect(hasServiceException(['LV'], ['LV'])).toBe(false);
+    expect(hasServiceException([], [])).toBe(false);
   });
 });
