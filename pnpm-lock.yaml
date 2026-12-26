@@ -32,7 +32,7 @@ importers:
         version: 1.89.0(svelte@5.60.2)
       '@n3ary/gtfs-spec':
         specifier: ^0.7.5
-        version: 0.7.6
+        version: 0.7.5
       '@sqlite.org/sqlite-wasm':
         specifier: ^3.53.0-build1
         version: 3.53.0-build1
@@ -186,8 +186,8 @@ packages:
     peerDependencies:
       svelte: ^5
 
-  '@n3ary/gtfs-spec@0.7.6':
-    resolution: {integrity: sha512-EsCKnEGGFo7sluzjROkClsXxJ8EEGAxAej8fi88fOJUEpDXyoteyWMtQwWWuGRfCmOXv6AeAAQS7nTSwYcyO4w==, tarball: https://npm.pkg.github.com/download/@n3ary/gtfs-spec/0.7.6/44fcc53797c970166cb37869243f9d6e45158625}
+  '@n3ary/gtfs-spec@0.7.5':
+    resolution: {integrity: sha512-b7EvFa9P8Nwlvftz398nzWvzPssp8DMGLy78rInI9h3AVsXDFtdRLBDXiUh3Sgxfze7cbjRG10QK/azZZaS/sw==, tarball: https://npm.pkg.github.com/download/@n3ary/gtfs-spec/0.7.5/8be1e4aafc10efe8ca7928d6947d95b44db65892}
 
   '@oxc-project/types@0.161.0':
     resolution: {integrity: sha512-9vJdwWhmlmA/bqykS4fdREI7aDvCjoYucXAB8ARsIZWFLx/1NeNXhTPgQab6ZuDp99exJXBlY1mY/oJf7rXYqg==}
@@ -1513,7 +1513,7 @@ snapshots:
     dependencies:
       svelte: 5.60.2
 
-  '@n3ary/gtfs-spec@0.7.6':
+  '@n3ary/gtfs-spec@0.7.5':
     dependencies:
       csv-parse: 7.0.3
       csv-stringify: 6.9.0
