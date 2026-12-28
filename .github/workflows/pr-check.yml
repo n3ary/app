@@ -4,7 +4,8 @@
 # Validates every PR: shared ASCII + standards-drift checks, repo-specific
 # check/test/build. Never pushes to the branch.
 #
-# Trigger:     pull_request + workflow_dispatch (manual rerun from Actions UI)
+# Trigger:     pull_request + merge_group (merge queue) + workflow_dispatch
+#               (manual rerun from Actions UI)
 # Permissions: contents: read
 # Secrets:     NPM_TOKEN (for pnpm install from GH Packages)
 # Owner:       @ciotlosm
@@ -13,6 +14,11 @@ name: '[check] PR validation (on PR)'
 
 on:
   pull_request:
+    branches: [main]
+  # Required so the merge queue can re-run these checks on the merged
+  # state. Without a merge_group trigger, a queued PR waits for a
+  # status check that is never reported and the entry eventually fails.
+  merge_group:
     branches: [main]
   workflow_dispatch:
 
@@ -49,6 +55,11 @@ jobs:
           # resolves via refs/pull/<N>/head which IS accessible, and
           # works for same-repo PRs too. workflow_dispatch falls back
           # to the user-supplied input or the dispatch's ref name.
+          #
+          # Under merge_group there is no pull_request payload, so this
+          # falls through to github.ref_name - the queue branch
+          # (gh-readonly-queue/main/pr-<N>-<sha>), which is exactly the
+          # merged state the queue wants validated.
           ref: >-
             ${{
               inputs.branch
