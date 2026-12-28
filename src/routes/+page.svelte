@@ -5,7 +5,7 @@
   import { TriangleExclamationPoint, Heart, MapPin, Search, X } from '@lucide/svelte';
   import {
     Box, Button, Card, CardContent, FavoritesCard, IconButton,
-    InfoCard, NoLocationCard, SelectFeedCard, Spinner, Stack, StationCard,
+    InfoCard, NoLocationCard, SelectFeedCard, ServiceDayNotice, Spinner, Stack, StationCard,
     Typography,
   } from '#lib/ui/index.ts';
   import { getGtfsRepo } from '#lib/data/gtfs/repo.ts';
@@ -30,6 +30,7 @@
   import { statusBus } from '#lib/stores/statusBus.svelte.ts';
   import { stationsViewStore } from '#lib/stores/stationsViewStore.svelte.ts';
   import { userPrefs } from '#lib/stores/userPrefs.svelte.ts';
+  import { useServiceDay } from '#lib/composables/useServiceDay.svelte.ts';
 
   // Query a single, wide radius that covers BOTH the primary nearby
   // search and the favorite-route fallback. The domain selector then
@@ -148,6 +149,9 @@
   // discipline documented at stationsViewStore.lastBoards.
   let boards = $state<StationBoardInput[] | null>(stationsViewStore.lastBoards);
   let boardsError = $state<string | null>(null);
+  // Special-day warning for the nearby-station boards: driven by the feed's
+  // calendar_dates exceptions.
+  const serviceDay = useServiceDay();
 
   // Effective expansion - what the cards see:
   //   - if userHasExpandedChoice: their explicit pick (still in boards?)
@@ -531,6 +535,10 @@
     {#if userPrefs.feedId == null}
       <SelectFeedCard />
     {/if}
+
+    <!-- Special-day warning: the feed's calendar_dates exceptions tell us
+         today runs a different timetable than the ordinary week. -->
+    <ServiceDayNotice day={serviceDay.day} />
 
     {#if wrongFeedFor && activeFeed}
       <InfoCard variant="warning" title="Wrong feed for your location">

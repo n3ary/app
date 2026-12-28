@@ -32,6 +32,76 @@
  */
 
 import { dateKeyInTz, minSinceMidnightInTz } from './timeUtils';
+import type { ServicePattern } from '../types';
+
+/**
+ * The plain weekly pattern of a calendar date: Mon–Fri, Saturday or Sunday.
+ *
+ * This is the fallback for feeds that don't map cleanly onto those three
+ * buckets; the authoritative answer comes from the feed's own `calendar.txt`
+ * rows (see `workers/gtfs/queries/serviceDay.ts`).
+ *
+ * @param dateKey 'YYYYMMDD'
+ */
+export function weekdayPattern(dateKey: string): ServicePattern {
+  const y = Number(dateKey.slice(0, 4));
+  const m = Number(dateKey.slice(4, 6));
+  const d = Number(dateKey.slice(6, 8));
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0 = Sunday
+  if (dow === 6) return 'saturday';
+  if (dow === 0) return 'sunday';
+  return 'weekday';
+}
+
+/** The `calendar.txt` day bits of one service. */
+export interface CalendarDayBits {
+  monday: number;
+  tuesday: number;
+  wednesday: number;
+  thursday: number;
+  friday: number;
+  saturday: number;
+  sunday: number;
+}
+
+/**
+ * The recurring timetable the given services add up to.
+ *
+ * A service whose calendar row covers any weekday contributes the weekday
+ * pattern, one that runs on Saturday the Saturday pattern, one on Sunday the
+ * Sunday pattern. When the active services cover more than one pattern the
+ * date has no single recurring timetable, so the plain calendar weekday is
+ * used instead.
+ *
+ * @param rows    calendar rows of the services active on the date
+ * @param dateKey 'YYYYMMDD', used for the fallback
+ */
+export function patternFromCalendarRows(rows: CalendarDayBits[], dateKey: string): ServicePattern {
+  const patterns = new Set<ServicePattern>();
+  for (const row of rows) {
+    if (row.monday || row.tuesday || row.wednesday || row.thursday || row.friday) {
+      patterns.add('weekday');
+    }
+    if (row.saturday) patterns.add('saturday');
+    if (row.sunday) patterns.add('sunday');
+  }
+  if (patterns.size === 1) return [...patterns][0];
+  return weekdayPattern(dateKey);
+}
+
+/**
+ * True when the services running on a date differ from the ones the feed's
+ * weekly `calendar` alone would put there — i.e. `calendar_dates` changed the
+ * day.
+ *
+ * Compared as sets: an exception that removes a service that was not running
+ * anyway changes nothing, so it is not a special day.
+ */
+export function hasServiceException(base: string[], active: string[]): boolean {
+  if (base.length !== active.length) return true;
+  const baseSet = new Set(base);
+  return active.some((id) => !baseSet.has(id));
+}
 
 /**
  * Local hour (feed timezone) at which the previous service day is

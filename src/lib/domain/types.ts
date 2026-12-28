@@ -2,6 +2,31 @@
 
 import type { LatLon } from '@n3ary/gtfs-spec/shape';
 
+/**
+ * Which recurring timetable a date runs.
+ *
+ * A feed publishes a weekly pattern per service (`calendar.txt` day bits).
+ * Most feeds use three: Mon–Fri, Saturday, Sunday. The app renders them as
+ * the three columns of the schedule view's "Week" tab.
+ */
+export type ServicePattern = 'weekday' | 'saturday' | 'sunday';
+
+/**
+ * A date the feed marks as a public holiday.
+ *
+ * GTFS has no field for this, so a feed that knows publishes it as a
+ * producer extension. `kind` separates an official public holiday from an
+ * operator day that is not one (a company-wide day off, a bridge day) —
+ * both run a different timetable, only the first is a holiday by law.
+ */
+export interface Holiday {
+  /** 'YYYYMMDD' */
+  date: string;
+  kind: 'holiday' | 'special';
+  /** The official name, when the feed has one. */
+  name: string | null;
+}
+
 /** A route as the UI sees it. */
 export interface Route {
   /** GTFS route_id, free-form text per spec. Kept as string so non-numeric ids ('102L') round-trip through URLs, localStorage, set membership. */
