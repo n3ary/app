@@ -31,7 +31,7 @@ permissions:
 
 jobs:
   pr-check:
-    uses: n3ary/actions/.github/workflows/pr-check.yml@v24
+    uses: n3ary/actions/.github/workflows/pr-check.yml@v25
 
   validate:
     runs-on: ubuntu-latest
@@ -53,8 +53,8 @@ jobs:
           # branch NAME lives on the head repo and refs/heads/<name>
           # is unreachable from the base repo's GITHUB_TOKEN; head.sha
           # resolves via refs/pull/<N>/head which IS accessible, and
-          # works for same-repo PRs too. workflow_dispatch falls back
-          # to the user-supplied input or the dispatch's ref name.
+          # works for same-repo PRs too. workflow_dispatch and
+          # merge_group fall back to the dispatch's / queue's ref name.
           #
           # Under merge_group there is no pull_request payload, so this
           # falls through to github.ref_name - the queue branch
@@ -62,8 +62,7 @@ jobs:
           # merged state the queue wants validated.
           ref: >-
             ${{
-              inputs.branch
-              || (github.event_name == 'pull_request' && github.event.pull_request.head.sha)
+              (github.event_name == 'pull_request' && github.event.pull_request.head.sha)
               || github.ref_name
             }}
           fetch-depth: 0
