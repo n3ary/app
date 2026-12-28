@@ -130,7 +130,21 @@ Don't change workflow files without reading that spec first.
 Before opening a PR that touches anything under `.github/`, run
 `gh pr list --state open` to confirm no in-flight PR is already
 refactoring CI on the same files. Two parallel CI refactors both
-end up stale — one of them lands, the other gets closed.
+end up stale - one of them lands, the other gets closed.
+
+### Merge queue
+
+`main` is behind a merge queue. A PR is not merged directly: it is added to
+the queue, GitHub builds it on top of the latest `main`, and the required
+checks re-run on that merged state (`merge_group`).
+
+- Do not rebase a PR just because `main` moved. The queue does that itself;
+  an up-to-date head branch is not required to enter the queue.
+- `gh pr merge --auto --squash` is rejected, because the queue owns the
+  merge method. Use `gh pr merge --auto`, or "Merge when ready" in the UI.
+- Every required check must trigger on `merge_group` as well as
+  `pull_request`. A check that never reports in the merge group stalls the
+  entry until it times out.
 
 ## Asking for help
 
