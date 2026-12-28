@@ -1,4 +1,4 @@
-<!-- synced from n3ary/standards@4b16bd9 on 2026-12-28 -->
+<!-- synced from n3ary/standards@92b4bf7 on 2026-12-28 -->
 <!-- do not edit locally; run scripts/vendor-standards.mjs to update -->
 
 # Repo settings
@@ -40,6 +40,31 @@ Configured in repo settings → General → Pull Requests.
 | Always suggest updating pull request branches | on | Reduces conflicts when the base branch advances; pairs with linear history. |
 | Automatically delete head branches | on | Keeps the branch list clean. |
 | Allow auto-merge | on | Lets CI repos auto-merge PRs when checks pass. |
+
+## Merge queue
+
+Repos whose `main` has required status checks run a **merge queue**. A PR is not merged directly: it is added to the queue, GitHub builds it on top of the latest `main`, and the required checks re-run on that merged state before anything lands.
+
+This replaces the manual "merge one, rebase the rest, wait for checks" loop that strict branch protection forces on a busy repo.
+
+| Setting | Value |
+|---|---|
+| Ruleset | repository ruleset, target `branch`, condition `~DEFAULT_BRANCH`, rule `merge_queue` |
+| Merge method | squash |
+| Grouping strategy | ALLGREEN |
+| Build concurrency | 5 |
+| Min entries to merge | 1 |
+
+Two things must be true, and the drift check enforces the second:
+
+- **Every required workflow must trigger on `merge_group` as well as `pull_request`.** A check that never reports in the merge group stalls the entry until it times out, which reads as "the queue is broken" rather than "this workflow is missing a trigger".
+- **Workflows must not assume PR-only context.** `github.head_ref` and `github.base_ref` are empty under `merge_group`; checkouts should fall back to `github.ref_name` (the queue branch) and diffs to `origin/main`.
+
+Practical consequences:
+
+- A PR does not need an up-to-date head branch to enter the queue, so there is no reason to rebase a PR just because `main` moved.
+- `gh pr merge --auto --squash` is rejected, because the queue owns the merge method. Use `gh pr merge --auto`.
+- Merge queues are available in any public repository owned by an organization, so this works on the Free plan.
 
 ## Dependabot
 
