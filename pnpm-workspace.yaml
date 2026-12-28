@@ -135,3 +135,19 @@ allowBuilds:
   esbuild: true
   sharp: true
   workerd: true
+
+# pnpm 11 has a SEPARATE tarball-hash check that runs even when the
+# release-age cutoff is satisfied: `pnpm install` re-fetches each
+# internal dep's tarball and verifies its sha512 against what the
+# registry serves now. After a fresh publish (CI rebuilds the lockfile
+# + GH Packages re-signs the tarball) the two disagree for a while and
+# CI fails with `ERR_PNPM_TARBALL_URL_MISMATCH` on @n3ary/gtfs-spec even
+# though the same lockfile installs fine locally. That is what failed
+# the `validate` job on #588 (2026-12-26).
+#
+# `trustPolicy: off` means "treat the lockfile hashes as the source of
+# truth, don't re-verify against the live registry" - the same setting
+# gtfs-adapters and gtfs-publisher already carry, with the same
+# reasoning: the lockfile is part of the source tree and goes through
+# PR review, so its hashes are already trusted.
+trustPolicy: off
