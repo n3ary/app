@@ -1,4 +1,4 @@
-<!-- synced from n3ary/standards@4b16bd9 on 2026-12-28 -->
+<!-- synced from n3ary/standards@92b4bf7 on 2026-12-28 -->
 <!-- do not edit locally; run scripts/vendor-standards.mjs to update -->
 
 # Shared standards manifest
